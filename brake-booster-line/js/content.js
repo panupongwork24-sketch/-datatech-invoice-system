@@ -1,6 +1,6 @@
 // All on-screen text (EN default for the overseas audience, TH toggle).
 // No company or customer names. Results stay qualitative: no figures unless real, approved numbers are supplied.
-export const UI = {
+const UI_FULL = {
   en: {
     title: 'Brake Booster Plant · Digital Solutions',
     subtitle: 'What is running on the shop floor today — and what comes next',
@@ -21,7 +21,7 @@ export const UI = {
 
 // kind: done | plan | misc.  cam: [x,y,z] camera, tgt: [x,y,z] look-at.  focus: label ids to highlight.
 const ALL = ['amr', 'trace', 'infra', 'aep', 'label', 'checklist', 'shipping', 'frontlabel', 'reprint', 'oee', 'ekanban', 'esl', 'rfid', 'ppe'];
-export const SCENES = [
+const SCENES_FULL = [
   {
     id: 'overview', kind: 'misc', num: '◎',
     cam: [6, 70, 62], tgt: [-1, 0, 0], focus: ALL,
@@ -183,3 +183,88 @@ export const SCENES = [
       points: ['วัตถุดิบ: X-Lift → Conveyor → AMR → Line 2', 'ข้อมูล: QR SATO + PLC → Traceability', 'คน: Digital WI + Digital Checklist', 'ถัดไป: RFID e-Kanban / ESL / RFID เข้าคลัง FG / AI ตรวจ PPE'] },
   },
 ];
+
+/* ---------------- AMR-only edition (dist/amr-loop.html or ?only=amr) ---------------- */
+export const MODE = (typeof window !== 'undefined' && (window.__BB_MODE || new URLSearchParams(location.search).get('only'))) === 'amr' ? 'amr' : 'full';
+const UI_AMR = {
+  en: { ...UI_FULL.en, title: 'AMR + Karakuri · Material Loop', subtitle: 'Conveyor tail to the Line 2 station — automated tote supply',
+    delivered: 'Loop steps', views: 'Views', tagDone: 'IN OPERATION', tagMisc: 'OVERVIEW',
+    note: 'Illustrative layout · not to scale · internal use' },
+  th: { ...UI_FULL.th, title: 'AMR + Karakuri · ลูปส่งวัตถุดิบ', subtitle: 'จากท้าย Conveyor ถึงสเตชัน Line 2 — ส่งกล่องวัตถุดิบอัตโนมัติ',
+    delivered: 'ขั้นตอนในลูป', views: 'มุมมอง', tagDone: 'ใช้งานจริง', tagMisc: 'ภาพรวม',
+    note: 'ผังจำลอง · ไม่ตามสเกล · ใช้ภายในเท่านั้น' },
+};
+const SCENES_AMR = [
+  {
+    id: 'amr_overview', kind: 'misc', num: '◎',
+    cam: [42, 40, 22], tgt: [22, 0, -9], focus: [],
+    en: { name: 'Whole loop', title: 'One loop: conveyor tail → conveyor head → AMR → Line 2',
+      text: 'Totes arrive stacked on a trolley at the conveyor tail. An X-lift and a lane switch put each stack on one of three conveyor units. At the conveyor head an AMR carrying a karakuri cart takes the totes and delivers them to the Line 2 process station, where they roll off by gravity. Three AMRs share one route.',
+      points: ['Tail: trolley in → X-lift → lane switch', '3 conveyor units buffer the stacks', 'Head: AMR + karakuri cart loads the totes', 'Line 2: gravity unload, then back to the head'] },
+    th: { name: 'ภาพรวมทั้งลูป', title: 'ลูปเดียว: ท้าย Conveyor → หัว Conveyor → AMR → Line 2',
+      text: 'กล่องมาเป็นตั้งบนรถเข็นที่ท้าย Conveyor X-Lift และ Lane switch ส่งแต่ละตั้งเข้า Conveyor 1 ใน 3 Unit ที่หัว Conveyor AMR ที่แบกรถ Karakuri รับกล่องแล้วไปส่งที่สเตชัน Line 2 กล่องไหลลงเองด้วยแรงโน้มถ่วง AMR 3 ตัววิ่งเส้นทางเดียวกัน',
+      points: ['ท้าย: เข็นรถเข้า → X-Lift → Lane switch', 'Conveyor 3 Unit พักกล่องรอ', 'หัว: AMR + รถ Karakuri รับกล่อง', 'Line 2: ปล่อยกล่องด้วยแรงโน้มถ่วง แล้ววนกลับหัว'] },
+  },
+  {
+    id: 'amr_tail', kind: 'done', num: '1',
+    cam: [36.6, 3.4, 12.6], tgt: [31.6, 0.9, 7.0], focus: [],
+    en: { name: 'Tail: trolley → X-lift', title: 'Tail: trolley in → X-lift → lane switch',
+      text: 'The operator pushes a trolley with totes stacked 4–5 high into the X-lift inside the safety cage. The X-lift raises the stack to belt level and the lane switch moves it to conveyor unit 1, 2 or 3. A light curtain protects the person entry.',
+      points: ['Totes arrive stacked on a trolley', 'X-lift raises the stack to belt level', 'Lane switch chooses unit 1 / 2 / 3', 'Safety cage + light curtain at the entry'] },
+    th: { name: 'ท้าย: รถเข็น → X-Lift', title: 'ท้าย Conveyor: เข็นรถเข้า → X-Lift → Lane switch',
+      text: 'พนักงานเข็นรถที่มีกล่องซ้อน 4–5 ชั้นเข้า X-Lift ในกรงนิรภัย X-Lift ยกกล่องขึ้นระดับสายพาน แล้ว Lane switch ส่งเข้า Conveyor Unit 1, 2 หรือ 3 มี Light curtain ป้องกันที่ทางเข้าของคน',
+      points: ['กล่องซ้อนมาบนรถเข็น', 'X-Lift ยกขึ้นระดับสายพาน', 'Lane switch เลือก Unit 1 / 2 / 3', 'กรงนิรภัย + Light curtain ที่ทางเข้า'] },
+  },
+  {
+    id: 'amr_units', kind: 'done', num: '2',
+    cam: [25.6, 3.4, 1.0], tgt: [31.7, 0.9, -2.2], focus: [],
+    en: { name: 'Conveyor 3 units', title: 'Three conveyor units carry the stacks to the head',
+      text: 'Three belt conveyor units side by side carry the stacks from the tail to the head. They also act as a buffer, so the AMRs always find totes waiting at the head.',
+      points: ['3 belt conveyor units side by side', 'Stacks travel tail → head', 'Buffer between supply and AMR pick-up'] },
+    th: { name: 'Conveyor 3 Unit', title: 'Conveyor 3 Unit ลำเลียงกล่องไปหัว Conveyor',
+      text: 'สายพาน 3 Unit วางคู่ขนานลำเลียงตั้งกล่องจากท้ายไปหัว และทำหน้าที่เป็นบัฟเฟอร์ AMR จึงมีกล่องรอรับที่หัว Conveyor เสมอ',
+      points: ['สายพาน 3 Unit วางคู่ขนาน', 'กล่องวิ่งจากท้ายไปหัว', 'บัฟเฟอร์ระหว่างการเติมของกับ AMR'] },
+  },
+  {
+    id: 'amr_head', kind: 'done', num: '3',
+    cam: [27.2, 3.3, -14.6], tgt: [31.5, 0.8, -9.3], focus: [],
+    en: { name: 'Head: AMR loads', title: 'Head: the AMR loads totes onto the karakuri cart',
+      text: 'The AMR parks at the conveyor head with the cart side facing the belts. Totes are loaded shelf by shelf onto the karakuri cart, then the AMR leaves for Line 2 and the next AMR moves in.',
+      points: ['AMR parks at the conveyor head', 'Totes loaded shelf by shelf', 'Next AMR takes the place when it leaves'] },
+    th: { name: 'หัว: AMR รับกล่อง', title: 'หัว Conveyor: AMR รับกล่องขึ้นรถ Karakuri',
+      text: 'AMR จอดที่หัว Conveyor โดยหันด้านรถเข้าหาสายพาน กล่องถูกโหลดขึ้นรถ Karakuri ทีละชั้น แล้ว AMR ออกไป Line 2 และ AMR คันถัดไปเข้ามาแทน',
+      points: ['AMR จอดที่หัว Conveyor', 'รับกล่องเข้ารถทีละชั้น', 'AMR คันถัดไปเข้าแทนเมื่อคันแรกออก'] },
+  },
+  {
+    id: 'amr_travel', kind: 'done', num: '4', follow: true,
+    cam: [24, 6, -16], tgt: [18, 0.8, -21], focus: [],
+    en: { name: 'Travel (follow AMR)', title: 'The AMR travels to Line 2 on a shared route',
+      text: 'The camera follows a loaded AMR. It drives on a fixed virtual route marked by the dashed line, slows and stops for people and obstacles with its safety scanner, and three AMRs share the loop. Drag the view to stop following.',
+      points: ['Fixed virtual route (dashed line)', 'Safety scanner: slow down / stop for people', '3 AMRs on one loop', 'Drag the view to stop following'] },
+    th: { name: 'วิ่งส่งของ (ตามกล้อง)', title: 'AMR วิ่งไป Line 2 บนเส้นทางที่ใช้ร่วมกัน',
+      text: 'กล้องตาม AMR ที่มีกล่องเต็มรถ AMR วิ่งตามเส้นทางเสมือนที่กำหนด (เส้นประ) ชะลอและหยุดเมื่อเจอคนหรือสิ่งกีดขวางด้วย Safety scanner และ AMR 3 ตัวใช้ลูปเดียวกัน ลากหน้าจอเพื่อหยุดตามกล้อง',
+      points: ['เส้นทางเสมือนที่กำหนด (เส้นประ)', 'Safety scanner: ชะลอ / หยุดเมื่อเจอคน', 'AMR 3 ตัวในลูปเดียว', 'ลากหน้าจอเพื่อหยุดตามกล้อง'] },
+  },
+  {
+    id: 'amr_dock', kind: 'done', num: '5',
+    cam: [14.2, 3.0, -4.2], tgt: [8.4, 0.8, -9.2], focus: [],
+    en: { name: 'Line 2: gravity unload', title: 'Line 2: totes roll off by gravity — no power on the cart',
+      text: 'The AMR docks beside the Line 2 process station. The karakuri cart has tilted shelves, so the totes roll off by gravity onto the line-side conveyor that feeds the station. The cart needs no motor, battery or wiring.',
+      points: ['AMR docks at the Line 2 station', 'Tilted karakuri shelves: gravity unload', 'Line-side conveyor feeds the station', 'No power on the cart'] },
+    th: { name: 'Line 2: ปล่อยกล่อง', title: 'Line 2: กล่องไหลลงเองด้วยแรงโน้มถ่วง — รถไม่ใช้ไฟฟ้า',
+      text: 'AMR จอดข้างสเตชัน Line 2 รถ Karakuri มีชั้นเอียง กล่องจึงไหลลงเองสู่สายพานข้างไลน์ที่ส่งเข้าสเตชัน รถไม่ต้องมีมอเตอร์ แบตเตอรี่ หรือสายไฟ',
+      points: ['AMR จอดที่สเตชัน Line 2', 'ชั้น Karakuri เอียง: ปล่อยกล่องด้วยแรงโน้มถ่วง', 'สายพานข้างไลน์ส่งเข้าสเตชัน', 'รถไม่ใช้ไฟฟ้า'] },
+  },
+  {
+    id: 'amr_return', kind: 'done', num: '6',
+    cam: [41, 8, -2.5], tgt: [32.5, 0.5, -14], focus: [],
+    en: { name: 'Return & fleet', title: 'Empty carts return to the head — three AMRs keep the loop running',
+      text: 'After unloading, the AMR returns with the empty cart to the conveyor head for the next load. Three AMRs on the same loop keep totes flowing to Line 2 without people walking with trolleys.',
+      points: ['Empty cart returns to the conveyor head', '3 AMRs share one loop', 'No manual trolley walking to Line 2'] },
+    th: { name: 'วนกลับ & Fleet', title: 'รถเปล่าวนกลับหัว Conveyor — AMR 3 ตัวทำให้ลูปไม่หยุด',
+      text: 'หลังปล่อยกล่อง AMR พารถเปล่ากลับหัว Conveyor เพื่อรับรอบถัดไป AMR 3 ตัวในลูปเดียวกันส่งกล่องเข้า Line 2 ต่อเนื่อง โดยไม่ต้องมีคนเข็นรถ',
+      points: ['รถเปล่ากลับหัว Conveyor', 'AMR 3 ตัวใช้ลูปเดียวกัน', 'ไม่ต้องให้คนเข็นรถไป Line 2'] },
+  },
+];
+export const UI = MODE === 'amr' ? UI_AMR : UI_FULL;
+export const SCENES = MODE === 'amr' ? SCENES_AMR : SCENES_FULL;

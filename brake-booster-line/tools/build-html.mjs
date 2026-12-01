@@ -28,3 +28,9 @@ swap('<script type="module" src="js/main.js"></script>', `<script>${env}</script
 mkdirSync(p('dist'), { recursive: true });
 writeFileSync(p('dist/brake-booster-line.html'), html);
 console.log(`dist/brake-booster-line.html  ${(Buffer.byteLength(html) / 1048576).toFixed(2)} MB`);
+// AMR-only edition: same bundle, hall + lines + the AMR / karakuri material loop only
+const amr = html.replace('<title>Brake Booster Line 3D</title>', '<title>AMR + Karakuri Material Loop 3D</title>')
+  .replace(`<script>${env}</script>`, () => `<script>window.__BB_MODE="amr";${env}</script>`);
+if (amr === html) throw new Error('AMR edition: nothing replaced');
+writeFileSync(p('dist/amr-loop.html'), amr);
+console.log(`dist/amr-loop.html  ${(Buffer.byteLength(amr) / 1048576).toFixed(2)} MB`);

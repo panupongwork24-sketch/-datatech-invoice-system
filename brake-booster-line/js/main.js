@@ -11,7 +11,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { UI, SCENES } from './content.js';
+import { UI, SCENES, MODE } from './content.js';
+const AMR_ONLY = MODE === 'amr'; // AMR-only edition: keep hall, lines and the material loop; drop the other solutions
 
 const gsap = window.gsap;
 gsap.ticker.lagSmoothing(0); // keep camera moves time-accurate even on slow GPUs
@@ -515,6 +516,7 @@ LINES.forEach((lx, li) => {
   }
 });
 
+const cutA = scene.children.length; // AMR-only: everything from here to the material flow is removed
 /* ---------------- Digital checklist: leader with a handheld tablet walks the lines ---------------- */
 const CK_A = new THREE.Vector3(-10.35, 0, -9), CK_B = new THREE.Vector3(-3.35, 0, -2); // L1 ST2 (faces -X) · L2 ST3 (faces +X)
 const inspector = person(null, 0, 0, 0, 0x0f766e);
@@ -800,6 +802,7 @@ let oeeBoard;
   smallLabel('Signal box', sbx + 0.1, 1.75, z + 0.4, ['oee']);
 }
 
+const amrCut = scene.children.slice(cutA);
 /* ---------------- material flow (right side) ----------------
  * Tail (z≈+9):  operator pushes a trolley of stacked totes (4–5 high) in → X-lift raises the stack to belt level
  *               → lane switch shifts it to unit 1 / 2 / 3.
@@ -938,6 +941,7 @@ const amrs = [0, 1, 2].map((i) => {
   return a;
 });
 
+const cutB = scene.children.length; // AMR-only: end of line + roadmap are removed
 /* ---------------- end of line: 3 SATO label printers + packing ---------------- */
 const labelPrinters = [];
 {
@@ -1192,9 +1196,11 @@ function drawPPE(c, W, H, st = 'idle') {
 
 planObjs.push(...scene.children.slice(planMark));
 
+amrCut.push(...scene.children.slice(cutB));
 /* ---------------- data flows (shown in "connected" + relevant scenes) ---------------- */
 const flows = [];
 function flow(points, color, tags) {
+  if (AMR_ONLY) return;
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.05);
   const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.035, 6, false),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -1239,6 +1245,17 @@ label('rfid', '13', 'plan', -8, 3.6, HALL.z1);
 label('ppe', '14', 'plan', PPE_X - 0.6, 4.0, HALL.z1);
 for (const [i, lx] of LINES.entries()) smallLabel(`Line ${i + 1}`, lx, 1.8, LINE_Z1 + 1.6, ['overview', 'label', 'connected']);
 
+if (AMR_ONLY) {
+  for (const o of amrCut) scene.remove(o);
+  for (const o of planObjs) o.parent?.remove(o);
+  for (const [id, l] of Object.entries(labels)) { l.el.closest('.lbl') && l.el.remove(); delete labels[id]; }
+  for (const o of [...scene.children]) if (o.isCSS2DObject && o.element.classList.contains('lbl') && !o.element.classList.contains('small')) scene.remove(o);
+  document.querySelectorAll('#sidebar .group.plan, #listPlan').forEach((el) => { el.style.display = 'none'; });
+  document.title = 'AMR + Karakuri Material Loop 3D';
+}
+/** Which smallLabel scene tags a scene shows (AMR-only scenes reuse the 'amr' / 'overview' tags). */
+const labelTags = (s) => (AMR_ONLY ? (s.id === 'amr_overview' ? ['amr', 'overview'] : ['amr']) : [s.id]);
+let follow = null; // AMR the camera follows (scene.follow)
 /* ---------------- UI / i18n / scenes ---------------- */
 let lang = 'en';
 let current = 0;
@@ -1284,7 +1301,12 @@ goTo = (i) => {
     l.el.classList.toggle('dim', !on);
     l.el.style.visibility = on || s.focus.length > 1 ? '' : 'hidden';
   }
-  for (const sl of smallLabels) sl.o.visible = !sl.scenes || sl.scenes.includes(s.id);
+  for (const sl of smallLabels) sl.o.visible = !sl.scenes || sl.scenes.some((x) => labelTags(s).includes(x));
+  follow = null;
+  if (s.follow) {
+    const a = amrs.find((m) => m.mode === 'pick' && m.dwell <= 0 && m.loaded > 0) || amrs.find((m) => m.mode === 'pick') || amrs[1];
+    gsap.delayedCall(reduceMotion ? 0.3 : 2.2, () => { if (SCENES[current] === s) follow = a; });
+  }
   renderUI();
 };
 function stopTour() { if (tourTimer) { clearInterval(tourTimer); tourTimer = null; renderUI(); } }
@@ -1297,7 +1319,7 @@ $('btnLang').onclick = () => { lang = lang === 'en' ? 'th' : 'en'; renderUI(); }
 $('btnPrev').onclick = () => { stopTour(); goTo(current - 1); };
 $('btnNext').onclick = () => { stopTour(); goTo(current + 1); };
 addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { stopTour(); goTo(current + 1); } if (e.key === 'ArrowLeft') { stopTour(); goTo(current - 1); } });
-controls.addEventListener('start', () => stopTour());
+controls.addEventListener('start', () => { stopTour(); follow = null; });
 
 /* ---------------- layout: keep subject in the free area (not under sidebar / caption) ---------------- */
 function resize() {
@@ -1507,6 +1529,11 @@ function tick(vdt, vt, noRender) {
     const on = fl.vis > 0.02;
     fl.line.visible = on; fl.line.material.opacity = 0.5 * fl.vis;
     fl.dots.forEach((d, i) => { d.visible = on; if (on) { fl.curve.getPointAt((t * 0.18 + i / 3) % 1, tmp); d.position.copy(tmp); } });
+  }
+  if (follow && !VIDEO) { // camera tracks the AMR (AMR-only edition, "Travel" scene)
+    const p = follow.obj.position, k = Math.min(1, dt * 3);
+    controls.target.lerp(tmp.set(p.x, 0.9, p.z), k);
+    camera.position.lerp(tmp2.set(p.x + 4.4, 3.6, p.z + 4.2), k);
   }
   if (noRender) return;
   if (!VIDEO) controls.update();
