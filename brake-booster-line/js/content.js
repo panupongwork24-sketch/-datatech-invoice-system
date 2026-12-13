@@ -1,5 +1,9 @@
 // All on-screen text (EN default for the overseas audience, TH toggle).
 // No company or customer names. Results stay qualitative: no figures unless real, approved numbers are supplied.
+const UI_COMMON = {
+  en: { tour: '▶ Auto tour', tourStop: '■ Stop tour', roadmap: 'Roadmap (planned)', tagPlan: 'PLANNED' },
+  th: { tour: '▶ ทัวร์อัตโนมัติ', tourStop: '■ หยุดทัวร์', roadmap: 'แผนงานในอนาคต', tagPlan: 'แผนงาน' },
+};
 const UI_FULL = {
   en: {
     title: 'Brake Booster Plant · Digital Solutions',
@@ -185,12 +189,16 @@ const SCENES_FULL = [
 ];
 
 /* ---------------- AMR-only edition (dist/amr-loop.html or ?only=amr) ---------------- */
-export const MODE = (typeof window !== 'undefined' && (window.__BB_MODE || new URLSearchParams(location.search).get('only'))) === 'amr' ? 'amr' : 'full';
+const RAW_MODE = typeof window !== 'undefined' ? (window.__BB_MODE || new URLSearchParams(location.search).get('only') || '') : '';
+export const MODE = globalThis.__BB_CUSTOMER__ ? 'amr' : RAW_MODE.startsWith('amr') ? 'amr' : 'full';
+/** Customer edition of the AMR file (dist/amr-loop-customer.html or ?only=amr-customer): no plant-specific names. */
+// globalThis.__BB_CUSTOMER__ is set to true at build time for the customer file, so the full-plant text is dropped from that bundle
+export const CUSTOMER = globalThis.__BB_CUSTOMER__ ? true : RAW_MODE === 'amr-customer';
 const UI_AMR = {
-  en: { ...UI_FULL.en, title: 'AMR + Karakuri · Material Loop', subtitle: 'Conveyor tail to the Line 2 station — automated tote supply',
+  en: { ...UI_COMMON.en, title: 'AMR + Karakuri · Material Loop', subtitle: 'Conveyor tail to the Line 2 station — automated tote supply',
     delivered: 'Loop steps', views: 'Views', tagDone: 'IN OPERATION', tagMisc: 'OVERVIEW',
     note: 'Illustrative layout · not to scale · internal use' },
-  th: { ...UI_FULL.th, title: 'AMR + Karakuri · ลูปส่งวัตถุดิบ', subtitle: 'จากท้าย Conveyor ถึงสเตชัน Line 2 — ส่งกล่องวัตถุดิบอัตโนมัติ',
+  th: { ...UI_COMMON.th, title: 'AMR + Karakuri · ลูปส่งวัตถุดิบ', subtitle: 'จากท้าย Conveyor ถึงสเตชัน Line 2 — ส่งกล่องวัตถุดิบอัตโนมัติ',
     delivered: 'ขั้นตอนในลูป', views: 'มุมมอง', tagDone: 'ใช้งานจริง', tagMisc: 'ภาพรวม',
     note: 'ผังจำลอง · ไม่ตามสเกล · ใช้ภายในเท่านั้น' },
 };
@@ -266,5 +274,14 @@ const SCENES_AMR = [
       points: ['รถเปล่ากลับหัว Conveyor', 'AMR 3 ตัวใช้ลูปเดียวกัน', 'ไม่ต้องให้คนเข็นรถไป Line 2'] },
   },
 ];
-export const UI = MODE === 'amr' ? UI_AMR : UI_FULL;
-export const SCENES = MODE === 'amr' ? SCENES_AMR : SCENES_FULL;
+// Customer edition: generic wording (no line numbers of the reference plant)
+const CUST_EN = [['→ AMR → Line 2', '→ AMR → process station'], ['the Line 2 process station', 'the process station'], ['Line 2 process station', 'process station'], ['the Line 2 station', 'the process station'],
+  ['Line 2 station', 'process station'], ['Line 2: ', 'Station: '], ['to Line 2', 'to the process station'], ['for Line 2', 'for the process station'],
+  ['at Line 2', 'at the process station'], ['Line 2', 'the process station'], ['internal use', ''], [' · not to scale · ', ' · not to scale']];
+const CUST_TH = [['สเตชัน Line 2', 'สเตชันผลิต'], ['Line 2: ', 'สเตชัน: '], ['เข้า Line 2', 'เข้าสเตชันผลิต'], ['ไป Line 2', 'ไปสเตชันผลิต'], ['Line 2', 'สเตชันผลิต'],
+  [' · ใช้ภายในเท่านั้น', '']];
+const custStr = (v, rules) => (typeof v === 'string' ? rules.reduce((t, [a, b]) => t.split(a).join(b), v) : Array.isArray(v) ? v.map((x) => custStr(x, rules)) : v);
+const custLang = (o, rules) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, custStr(v, rules)]));
+const custScene = (sc) => ({ ...sc, en: custLang(sc.en, CUST_EN), th: custLang(sc.th, CUST_TH) });
+export const UI = globalThis.__BB_CUSTOMER__ ? { en: custLang(UI_AMR.en, CUST_EN), th: custLang(UI_AMR.th, CUST_TH) } : MODE !== 'amr' ? UI_FULL : CUSTOMER ? { en: custLang(UI_AMR.en, CUST_EN), th: custLang(UI_AMR.th, CUST_TH) } : UI_AMR;
+export const SCENES = globalThis.__BB_CUSTOMER__ ? SCENES_AMR.map(custScene) : MODE !== 'amr' ? SCENES_FULL : CUSTOMER ? SCENES_AMR.map(custScene) : SCENES_AMR;

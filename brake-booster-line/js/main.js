@@ -11,7 +11,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { UI, SCENES, MODE } from './content.js';
+import { UI, SCENES, MODE, CUSTOMER } from './content.js';
 const AMR_ONLY = MODE === 'amr'; // AMR-only edition: keep hall, lines and the material loop; drop the other solutions
 
 const gsap = window.gsap;
@@ -245,7 +245,7 @@ const HALL = { x0: -40, x1: 40, z0: -26, z1: 22 };
     box(0.68, 1.0, 0.68, mat(C.safety, { roughness: 0.5, metalness: 0.1 }), scene, x, 0.5, z);
   }
   for (let x = -40; x <= 40; x += 16) box(0.3, 0.5, 48, alu, scene, x, 9, -2);
-  sign('BRAKE BOOSTER PRODUCTION', 22, 2, '#1e293b', '#f1f5f9', scene, 0, 6.2, HALL.z0 + 0.22);
+  sign(globalThis.__BB_CUSTOMER__ || CUSTOMER ? 'PRODUCTION AREA' : 'BRAKE BOOSTER PRODUCTION', 22, 2, '#1e293b', '#f1f5f9', scene, 0, 6.2, HALL.z0 + 0.22);
   // ceiling light rows (LED battens) over the lines and aisles
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const lampGeo = new THREE.BoxGeometry(0.22, 0.06, 2.4);
@@ -464,8 +464,14 @@ const products = [];
 const boosterGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 32);
 const boosterMat = mat(0x3a3f47, { roughness: 0.3, metalness: 0.85 });
 const studMat = mat(0xa8b0ba, { roughness: 0.3, metalness: 0.9 });
+const partMat = mat(0x8a96a6, { roughness: 0.45, metalness: 0.5 });
 function booster() {
   const g = new THREE.Group();
+  if (CUSTOMER) { // customer edition: generic workpiece on a fixture plate instead of the reference product
+    box(0.62, 0.05, 0.5, steel, g, 0, 0.025, 0);
+    box(0.46, 0.3, 0.36, partMat, g, 0, 0.2, 0);
+    return g;
+  }
   const b = new THREE.Mesh(boosterGeo, boosterMat); b.castShadow = true; b.position.y = 0.13; g.add(b);
   cyl(0.07, 0.22, studMat, g, 0, 0.36, 0, 12);
   return g;
@@ -679,7 +685,7 @@ let shipPrinter, shipMon;
       const ry = y + 20 + r * 20;
       c.fillStyle = r === sel ? '#cfe2ff' : r % 2 ? '#fff' : '#f8fafc'; c.fillRect(x, ry, 336, 20);
       c.fillStyle = '#0B2A5B'; cx = x + 4;
-      [`Booster ${['A', 'B', 'C', 'D', 'E', 'F'][r]}`, `1234${r}-AB`, `L2026-00${r + 1}`, '11/11'].forEach((t, i) => { c.fillText(t, cx, ry + 14); cx += cw[i]; });
+      [`${globalThis.__BB_CUSTOMER__ ? 'Part' : 'Booster'} ${['A', 'B', 'C', 'D', 'E', 'F'][r]}`, `1234${r}-AB`, `L2026-00${r + 1}`, '11/11'].forEach((t, i) => { c.fillText(t, cx, ry + 14); cx += cw[i]; });
     }
     c.strokeStyle = '#cbd5e1'; c.strokeRect(x, y, 336, 140);
     // preview + print
@@ -872,7 +878,7 @@ function toteStack(parent, n = STACK_N) {
   smallLabel('Head · AMR + karakuri', PICK.x - 2.6, 2.6, PICK.z, ['amr']);
   // AMR docking: line-side green belt conveyor into the Line 2 process station
   conveyor(6.2, DOCK.z, 5.4, 1.3, Math.PI / 2, 0.8, 'belt');
-  smallLabel('Line 2 process station', 4.5, 2.4, DOCK.z, ['amr']);
+  smallLabel(CUSTOMER ? 'Process station' : 'Line 2 process station', 4.5, 2.4, DOCK.z, ['amr']);
 }
 const dockTotes = [0, 1, 2, 3].map((k) => ({ obj: tote(scene), off: k / 4, z: k % 2 ? -9.3 : -8.7 }));
 
@@ -990,7 +996,7 @@ let kanbanBoard;
         const tag = screen(0.3, 0.13, (c, W, H, low = false) => {   // 2.9" e-paper ESL (black / white / red)
           c.fillStyle = '#e9e9e4'; c.fillRect(0, 0, W, H);
           c.fillStyle = '#111'; c.font = 'bold 24px Arial'; c.fillText('P-' + (lv + 1) + (b + 1), 8, 26);
-          c.font = '15px Arial'; c.fillText('Booster part · bin ' + (b + 1), 8, 46);
+          c.font = '15px Arial'; c.fillText((globalThis.__BB_CUSTOMER__ ? 'Part · bin ' : 'Booster part · bin ') + (b + 1), 8, 46);
           for (let k = 0; k < 22; k++) c.fillRect(8 + k * 3, H - 16, k % 3 ? 1 : 2, 10);
           c.fillStyle = low ? '#c81e1e' : '#111'; c.font = 'bold 20px Arial'; c.textAlign = 'right';
           c.fillText(low ? 'REFILL' : 'QTY 24', W - 8, H - 8); c.textAlign = 'left';
@@ -1251,7 +1257,7 @@ if (AMR_ONLY) {
   for (const [id, l] of Object.entries(labels)) { l.el.closest('.lbl') && l.el.remove(); delete labels[id]; }
   for (const o of [...scene.children]) if (o.isCSS2DObject && o.element.classList.contains('lbl') && !o.element.classList.contains('small')) scene.remove(o);
   document.querySelectorAll('#sidebar .group.plan, #listPlan').forEach((el) => { el.style.display = 'none'; });
-  document.title = 'AMR + Karakuri Material Loop 3D';
+  document.title = CUSTOMER ? 'AMR + Karakuri Material Loop' : 'AMR + Karakuri Material Loop 3D';
 }
 /** Which smallLabel scene tags a scene shows (AMR-only scenes reuse the 'amr' / 'overview' tags). */
 const labelTags = (s) => (AMR_ONLY ? (s.id === 'amr_overview' ? ['amr', 'overview'] : ['amr']) : [s.id]);
@@ -1547,7 +1553,7 @@ function tick(vdt, vt, noRender) {
  * so the result is smooth even when rendering is slow. No audio. */
 const PLAN_IDS = SCENES.filter((x) => x.kind === 'plan').map((x) => x.id);
 const DONE_IDS = SCENES.filter((x) => x.kind === 'done').map((x) => x.id);
-const VCOPY = {
+const VCOPY = globalThis.__BB_CUSTOMER__ ? {} : {
   en: {
     current: { kicker: 'PART 1', title: 'Delivered solutions', sub: 'Brake booster plant · running on the shop floor today', endTitle: 'Delivered · in operation', endSub: 'Next: Part 2 — Future plan', chip: 'PART 1 · DELIVERED' },
     future: { kicker: 'PART 2', title: 'Future plan', sub: 'Roadmap items under planning', endTitle: 'Thank you', endSub: 'Questions & discussion', chip: 'PART 2 · FUTURE PLAN' },

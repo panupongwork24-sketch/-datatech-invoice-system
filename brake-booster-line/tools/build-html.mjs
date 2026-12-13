@@ -9,13 +9,14 @@ const VENDOR = resolve(ROOT, '../smart-factory/vendor');
 const p = (f) => resolve(ROOT, f);
 const read = (f) => readFileSync(f, 'utf8');
 
-const out = await build({
-  entryPoints: [p('js/main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', legalComments: 'none',
+const bundle = (define = {}) => build({
+  entryPoints: [p('js/main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', legalComments: 'none', define,
   plugins: [{ name: 'vendor-three', setup(b) {
     b.onResolve({ filter: /^three$/ }, () => ({ path: resolve(VENDOR, 'three.module.min.js') }));
     b.onResolve({ filter: /^three\/addons\// }, (a) => ({ path: resolve(VENDOR, 'addons/' + a.path.slice('three/addons/'.length)) }));
   } }],
 });
+const out = await bundle();
 const esc = (s) => s.replace(/<\/script/gi, '<\\/script');
 let html = read(p('index.html'));
 const swap = (from, to) => { if (!html.includes(from)) throw new Error('index.html changed: ' + from); html = html.replace(from, () => to); };
@@ -34,3 +35,12 @@ const amr = html.replace('<title>Brake Booster Line 3D</title>', '<title>AMR + K
 if (amr === html) throw new Error('AMR edition: nothing replaced');
 writeFileSync(p('dist/amr-loop.html'), amr);
 console.log(`dist/amr-loop.html  ${(Buffer.byteLength(amr) / 1048576).toFixed(2)} MB`);
+// Customer edition of the AMR file: generic names, no plant-specific product or line numbers
+// own bundle with globalThis.__BB_CUSTOMER__ = true, so the full-plant text is not in the file at all
+const custJs = (await bundle({ 'globalThis.__BB_CUSTOMER__': 'true' })).outputFiles[0].text;
+const cust = html.replace('<title>Brake Booster Line 3D</title>', '<title>AMR + Karakuri Material Loop</title>')
+  .replace(`<script>${env}</script>`, () => `<script>window.__BB_MODE="amr-customer";${env}</script>`)
+  .replace(`<script type="module">${esc(out.outputFiles[0].text)}</script>`, () => `<script type="module">${esc(custJs)}</script>`);
+if (!cust.includes(custJs.slice(0, 200)) || !cust.includes('amr-customer')) throw new Error('Customer edition: replace failed');
+writeFileSync(p('dist/amr-loop-customer.html'), cust);
+console.log(`dist/amr-loop-customer.html  ${(Buffer.byteLength(cust) / 1048576).toFixed(2)} MB`);
